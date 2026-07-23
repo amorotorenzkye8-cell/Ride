@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EasyRide</title>
+<style>
+  :root{
+    --primary:#FFD400;
+    --dark:#222;
+    --gray:#f2f2f2;
+    --text:#333;
+  }
+  *{box-sizing:border-box;font-family:system-ui,Arial,sans-serif;margin:0;padding:0}
+  body{background:var(--gray);color:var(--text)}
+  .app{max-width:480px;margin:0 auto;background:#fff;min-height:100vh;display:flex;flex-direction:column}
+  header{background:var(--primary);padding:12px 16px;font-weight:700;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+  .page{display:none;padding:16px;flex:1;overflow-y:auto}
+  .page.active{display:block}
+  .btn{background:var(--dark);color:#fff;padding:12px;border:none;border-radius:8px;width:100%;font-weight:600;margin-top:10px}
+  .btn.secondary{background:#ddd;color:#222}
+  input,select{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:8px 0}
+  .card{background:#fff;border:1px solid #eee;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 2px 4px rgba(0,0,0,.05)}
+  nav{display:flex;justify-content:space-around;border-top:1px solid #eee;background:#fff}
+  nav button{flex:1;padding:10px;border:none;background:none;font-size:12px}
+  .map{height:200px;background:#dfe6e9;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#636e72;margin:10px 0}
+  .badge{background:var(--primary);padding:2px 8px;border-radius:12px;font-size:12px}
+  .tabs{display:flex;gap:8px;margin-bottom:10px}
+  .tabs button{flex:1}
+  .active-tab{background:var(--primary);color:#222}
+  
+ 
+</style>
+<!-- Leaflet Map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  /* I-overwrite ang imong .er2-map para mahimong tinuod nga map */
+  .er2-map{height:250px;width:100%;border-radius:12px;margin:10px 0;z-index:1}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span id="appTitle">EasyRide</span>
+    <span id="userRole" class="badge">Customer</span>
+  </header>
+
+  <!-- LOGIN PAGE -->
+  <div id="login" class="page active">
+    <h2>Login / Register</h2>
+    <input id="phone" placeholder="Phone Number">
+    <input id="otp" placeholder="OTP">
+    <button class="btn" onclick="login('customer')">Login as Customer</button>
+    <button class="btn secondary" onclick="login('driver')">Login as Driver</button>
+    <button class="btn secondary" onclick="login('admin')">Login as Admin</button>
+  </div>
+
+  <!-- CUSTOMER HOME -->
+  <div id="customerHome" class="page">
+    <input placeholder="Search Pickup Location">
+    <input placeholder="Search Drop-off Location">
+    <div class="map">Live Map</div>
+    <div class="card">Fare Estimate: ₱80 - ₱120</div>
+    <button class="btn" onclick="bookRide()">Book Ride</button>
+    <button class="btn secondary" onclick="showPage('rideStatus')">Ride Status</button>
+    <button class="btn secondary" onclick="showPage('history')">Ride History</button>
+  </div>
+
+  <!-- RIDE STATUS -->
+  <div id="rideStatus" class="page">
+    <h3>Finding Driver...</h3>
+    <div class="card">
+      <b>Driver:</b> Juan Dela Cruz <br>
+      <b>Vehicle:</b> Honda Click - ABC 123 <br>
+      <button class="btn secondary" onclick="alert('Calling driver...')">Call Driver</button>
+      <button class="btn secondary" onclick="alert('Chatting driver...')">Chat Driver</button>
+      <button class="btn" onclick="showPage('rating')">End Ride</button>
+      <button class="btn secondary" onclick="alert('Booking Cancelled')">Cancel Booking</button>
+    </div>
+    <div class="map">Live Driver Tracking</div>
+  </div>
+
+  <!-- DRIVER HOME -->
+  <div id="driverHome" class="page">
+    <button class="btn" id="onlineBtn" onclick="toggleOnline()">Go Online</button>
+    <div class="card">
+      <h4>New Booking Request</h4>
+      Pickup: Silang Plaza<br>Drop-off: Tagaytay Market<br>Fare: ₱150
+      <button class="btn" onclick="alert('Booking Accepted')">Accept</button>
+      <button class="btn secondary" onclick="alert('Booking Declined')">Decline</button>
+    </div>
+    <button class="btn secondary" onclick="showPage('earnings')">Earnings Dashboard</button>
+  </div>
+
+  <!-- EARNINGS -->
+  <div id="earnings" class="page">
+    <h3>Earnings</h3>
+    <div class="card">Today: ₱650<br>This Week: ₱3,200</div>
+    <div class="card">Wallet Balance: ₱1,100</div>
+    <button class="btn" onclick="alert('Withdrawal Request Sent')">Withdraw</button>
+  </div>
+
+  <!-- ADMIN PANEL -->
+  <div id="adminHome" class="page">
+    <div class="tabs">
+      <button class="btn active-tab" onclick="alert('Dashboard')">Dashboard</button>
+      <button class="btn secondary" onclick="alert('Drivers')">Drivers</button>
+      <button class="btn secondary" onclick="alert('Customers')">Customers</button>
+    </div>
+    <div class="card">
+      Total Customers: 1,240<br>
+      Active Drivers: 58<br>
+      Pending Verification: 12<br>
+      Today Bookings: 320
+    </div>
+    <button class="btn" onclick="showPage('fareSettings')">Fare Settings</button>
+  </div>
+
+  <!-- FARE SETTINGS -->
+  <div id="fareSettings" class="page">
+    <h3>Fare Settings</h3>
+    <input placeholder="Base Fare" value="50">
+    <input placeholder="Per KM" value="15">
+    <input placeholder="Per Minute" value="2">
+    <input placeholder="Driver Commission %" value="20">
+    <button class="btn" onclick="alert('Settings Saved')">Save</button>
+  </div>
+
+  <!-- RATING -->
+  <div id="rating" class="page">
+    <h3>Rate your driver</h3>
+    <select><option>5 Stars</option><option>4 Stars</option></select>
+    <textarea placeholder="Comments" style="width:100%;height:80px"></textarea>
+    <button class="btn" onclick="showPage('customerHome')">Submit</button>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="history" class="page">
+    <h3>Ride History</h3>
+    <div class="card">July 22 - Silang to Tagaytay - ₱150 - Completed</div>
+    <div class="card">July 20 - Home to Work - ₱80 - Completed</div>
+  </div>
+
+  <nav>
+    <button onclick="er2_show('er2_custMap')">Customer</button>
+<button onclick="er2_show('er2_driverReg')">Driver</button>
+<button onclick="er2_show('er2_admin')">Admin</button>
+    
+  </nav>
+</div>
+<!-- ===== CUSTOMER FEATURES ===== -->
+<div id="er2_custMap" class="er2-page">
+  <h3>Book ug Ride</h3>
+  <div class="er2-map" id="er2_mapBox"></div>
+  <input id="er2_pickup" class="er2-input" placeholder="Pangita Pickup Location">
+  <input id="er2_dropoff" class="er2-input" placeholder="Pangita Drop-off Location">
+  <div class="er2-card">
+    Distansya: <span id="er2_dist">0.0</span> km <br>
+    ETA: <span id="er2_eta">0</span> min <br>
+    Bayranan: ₱<span id="er2_fare">0</span>
+  </div>
+  <select id="er2_payment" class="er2-input">
+    <option>Cash</option>
+    <option>GCash</option>
+    <option>Maya</option>
+  </select>
+  <button class="er2-btn" onclick="er2_bookRide()">Book Karon</button>
+  <button class="er2-sos er2-btn" onclick="er2_sos()">EMERGENCY SOS</button>
+  <button class="er2-btn er2-outline" onclick="er2_show('er2_fav')">Paborito nga Lugar</button>
+</div>
+
+<div id="er2_fav" class="er2-page"><h3>Paborito nga Lugar</h3><div id="er2_favList"></div>
+  <input id="er2_favName" class="er2-input" placeholder="Ngalan: Balay, Trabaho">
+  <input id="er2_favAddr" class="er2-input" placeholder="Address">
+  <button class="er2-btn" onclick="er2_saveFav()">I-save</button></div>
+
+<div id="er2_driverCard" class="er2-page"><h3>Padulong na ang Driver</h3>
+  <div class="er2-card" id="er2_driverInfo"></div>
+  <div class="er2-map">Live Driver Tracking - Demo ra ni</div>
+  <button class="er2-btn" onclick="er2_notify('Driver nakaabot na')">Test Notification</button>
+</div>
+
+<div id="er2_profile" class="er2-page"><h3>Profile Settings</h3>
+  <input id="er2_profName" class="er2-input" placeholder="Imong Ngalan">
+  <input id="er2_profPhone" class="er2-input" placeholder="Number">
+  <button class="er2-btn" onclick="er2_saveProfile()">I-save Profile</button></div>
+
+<!-- ===== DRIVER FEATURES ===== -->
+<div id="er2_driverReg" class="er2-page"><h3>Driver Registration</h3>
+  <input id="er2_dName" class="er2-input" placeholder="Full Name">
+  <label>Upload License:</label><input id="er2_dLicense" type="file" class="er2-input">
+  <label>Upload Vehicle Info:</label><input id="er2_dVehicle" type="file" class="er2-input">
+  <label>Upload OR/CR:</label><input id="er2_dORCR" type="file" class="er2-input">
+  <button class="er2-btn" onclick="er2_registerDriver()">I-submit para Approval</button></div>
+
+<div id="er2_driverDash" class="er2-page"><h3>Driver Dashboard</h3>
+  <button class="er2-btn" id="er2_startRideBtn" onclick="er2_startRide()">Start Ride</button>
+  <button class="er2-btn er2-outline" onclick="er2_completeRide()">Complete Ride</button>
+  <button class="er2-btn er2-outline" onclick="er2_show('er2_wallet')">Akong Wallet</button></div>
+
+<div id="er2_wallet" class="er2-page"><h3>Driver Wallet</h3>
+  <div class="er2-card">Balance: ₱<span id="er2_walletBal">0</span></div>
+  <div class="er2-grid">
+    <div class="er2-card">Karon: ₱<span id="er2_earnD">0</span></div>
+    <div class="er2-card">Kani nga Semana: ₱<span id="er2_earnW">0</span></div>
+    <div class="er2-card">Kani nga Bulan: ₱<span id="er2_earnM">0</span></div>
+    <div class="er2-card">Rating: <span id="er2_rating">5.0</span> ⭐</div>
+  </div>
+  <button class="er2-btn" onclick="er2_withdraw()">Request Withdraw</button></div>
+
+<!-- ===== ADMIN FEATURES ===== -->
+<div id="er2_admin" class="er2-page"><h3>Admin Panel</h3>
+  <div class="er2-grid">
+    <button class="er2-btn er2-outline" onclick="er2_show('er2_custMgmt')">Customers</button>
+    <button class="er2-btn er2-outline" onclick="er2_show('er2_drvMgmt')">Drivers</button>
+    <button class="er2-btn er2-outline" onclick="er2_show('er2_bookMgmt')">Bookings</button>
+    <button class="er2-btn er2-outline" onclick="er2_show('er2_reports')">Reports</button>
+    <button class="er2-btn er2-outline" onclick="er2_show('er2_fareSet')">Fare Settings</button>
+    <button class="er2-btn er2-outline" onclick="er2_show('er2_promo')">Promo Codes</button>
+    <button class="er2-btn er2-outline" onclick="er2_show('er2_complaints')">Complaints</button>
+    <button class="er2-btn er2-outline" onclick="er2_show('er2_sysSet')">System Settings</button>
+  </div></div>
+
+<div id="er2_fareSet" class="er2-page"><h3>Fare Settings</h3>
+  <input id="er2_base" class="er2-input" placeholder="Base Fare" value="50">
+  <input id="er2_perKm" class="er2-input" placeholder="Per KM" value="15">
+  <input id="er2_perMin" class="er2-input" placeholder="Per Minute" value="2">
+  <input id="er2_minFare" class="er2-input" placeholder="Minimum Fare" value="60">
+  <input id="er2_waitFee" class="er2-input" placeholder="Waiting Fee" value="5">
+  <input id="er2_bookFee" class="er2-input" placeholder="Booking Fee" value="10">
+  <input id="er2_peak" class="er2-input" placeholder="Peak Surcharge %" value="20">
+  <input id="er2_night" class="er2-input" placeholder="Night Surcharge %" value="15">
+  <input id="er2_holiday" class="er2-input" placeholder="Holiday Surcharge %" value="25">
+  <input id="er2_drvCom" class="er2-input" placeholder="Driver Commission %" value="80">
+  <input id="er2_compCom" class="er2-input" placeholder="Company Commission %" value="20">
+  <button class="er2-btn" onclick="er2_saveFare()">I-save Settings</button></div>
+
+<div id="er2_reports" class="er2-page"><h3>Reports Dashboard</h3><div id="er2_reportData" class="er2-card"></div></div>
+<div id="er2_custMgmt" class="er2-page"><h3>Customer Management</h3><div id="er2_custList"></div></div>
+<div id="er2_drvMgmt" class="er2-page"><h3>Driver Management</h3><div id="er2_drvList"></div></div>
+<div id="er2_bookMgmt" class="er2-page"><h3>Booking Management</h3><div id="er2_bookList"></div></div>
+<div id="er2_promo" class="er2-page"><h3>Promo Code</h3><input id="er2_promoCode" class="er2-input" placeholder="Code"><button class="er2-btn" onclick="er2_addPromo()">Add Promo</button><div id="er2_promoList"></div></div>
+<div id="er2_complaints" class="er2-page"><h3>Complaints</h3><div id="er2_compList"></div></div>
+<div id="er2_sysSet" class="er2-page"><h3>System Settings</h3><button class="er2-btn" onclick="er2_sendNotif()">Send Notification sa Tanan</button></div>
+<script>
+let currentRole = 'customer';
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function login(role){
+  currentRole = role;
+  document.getElementById('userRole').innerText = role.charAt(0).toUpperCase()+role.slice(1);
+  if(role==='customer') showPage('customerHome');
+  if(role==='driver') showPage('driverHome');
+  if(role==='admin') showPage('adminHome');
+}
+function switchRole(role){ login(role); }
+function bookRide(){
+  alert('Booking ride...');
+  showPage('rideStatus');
+}
+function toggleOnline(){
+  const btn = document.getElementById('onlineBtn');
+  btn.innerText = btn.innerText==='Go Online' ? 'Go Offline' : 'Go Online';
+  btn.style.background = btn.innerText==='Go Offline' ? 'green' : 'var(--dark)';
+}
+
+// Mock GPS
+if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(pos=>{
+    console.log('Lat:',pos.coords.latitude,'Lng:',pos.coords.longitude)
+  });
+}
+/* ===== EasyRide v2 Addon JS ===== */
+function er2_show(id){
+  document.querySelectorAll('.er2-page').forEach(p=>p.classList.remove('er2-active'));
+  document.getElementById(id).classList.add('er2-active');
+}
+
+// LocalStorage para database
+const er2_get = (k,d=[])=> JSON.parse(localStorage.getItem(k)) || d;
+const er2_set = (k,v)=> localStorage.setItem(k, JSON.stringify(v));
+
+// I-save ang Fare Settings
+function er2_saveFare(){
+  const fare = {
+    base:+er2_base.value, perKm:+er2_perKm.value, perMin:+er2_perMin.value,
+    min:+er2_minFare.value, wait:+er2_waitFee.value, book:+er2_bookFee.value,
+    peak:+er2_peak.value, night:+er2_night.value, holiday:+er2_holiday.value,
+    drvCom:+er2_drvCom.value, compCom:+er2_compCom.value
+  };
+  er2_set('er2_fare', fare); alert('Na-save na ang Fare Settings');
+}
+
+// GPS + Auto Compute
+function er2_getGPS(){
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(pos=>{
+      er2_mapBox.innerText = `Lat: ${pos.coords.latitude.toFixed(4)}, Lng: ${pos.coords.longitude.toFixed(4)}`;
+      er2_calcFare();
+    },()=>{er2_mapBox.innerText='Wala GPS - Demo Mode'});
+  }
+}
+function er2_calcFare(){
+  const dist = (Math.random()*10+2).toFixed(1); // demo lang ni
+  const eta = Math.round(dist*3);
+  const f = er2_get('er2_fare',{base:50,perKm:15,perMin:2,min:60,book:10});
+  let fare = f.base + dist*f.perKm + eta*f.perMin + f.book;
+  fare = Math.max(fare, f.min);
+  er2_dist.innerText=dist; er2_eta.innerText=eta; er2_fare.innerText=Math.round(fare);
+}
+
+// Customer
+function er2_bookRide(){
+  const booking = {id:Date.now(), pickup:er2_pickup.value, dropoff:er2_dropoff.value, fare:er2_fare.innerText, payment:er2_payment.value, status:'Nangita'};
+  let books = er2_get('er2_bookings'); books.push(booking); er2_set('er2_bookings',books);
+  er2_show('er2_driverCard');
+  er2_driverInfo.innerHTML = `<b>Juan Dela Cruz</b><br>Plate: ABC123<br>Rating: 4.9⭐<br><button class='er2-btn er2-outline' onclick='er2_notify("Tawag sa Driver...")'>Tawag</button>`;
+}
+function er2_sos(){ alert('SOS GIPADALA! Gitawag ang emergency contact.'); er2_notify('SOS Activated'); }
+function er2_saveFav(){
+  let fav = er2_get('er2_fav'); fav.push({n:er2_favName.value,a:er2_favAddr.value}); er2_set('er2_fav',fav); er2_loadFav();
+}
+function er2_loadFav(){
+  er2_favList.innerHTML = er2_get('er2_fav').map((f,i)=>`<div class='er2-card'>${f.n}: ${f.a}</div>`).join('');
+}
+function er2_notify(msg){ alert('Notification: '+msg); }
+
+// Driver
+function er2_registerDriver(){
+  let drv = {name:er2_dName.value,status:'Pending'};
+  let list = er2_get('er2_drivers'); list.push(drv); er2_set('er2_drivers',list); alert('Na-submit na. Paabot sa approval');
+}
+function er2_startRide(){ alert('Nagsugod na ang Ride'); er2_set('er2_rideActive',true); }
+function er2_completeRide(){
+  const earn = +er2_fare.innerText || 150;
+  let wallet = er2_get('er2_wallet',0)+earn; er2_set('er2_wallet',wallet);
+  er2_walletBal.innerText=wallet; er2_earnD.innerText = (+er2_earnD.innerText)+earn;
+  alert('Nahuman na ang Ride. Kita ka ug ₱'+earn);
+}
+function er2_withdraw(){ alert('Na-request na ang Withdraw'); }
+
+// Admin
+function er2_loadAdmin(){
+  er2_custList.innerHTML = er2_get('er2_customers',[{name:'Demo User'}]).map(c=>`<div class='er2-card'>${c.name}</div>`).join('');
+  er2_drvList.innerHTML = er2_get('er2_drivers',[]).map((d,i)=>`<div class='er2-card'>${d.name} - ${d.status} <button onclick='er2_approve(${i})'>Approve</button></div>`).join('');
+  er2_bookList.innerHTML = er2_get('er2_bookings',[]).map(b=>`<div class='er2-card'>${b.pickup} to ${b.dropoff} - ₱${b.fare}</div>`).join('');
+}
+function er2_approve(i){ let d=er2_get('er2_drivers'); d[i].status='Approved'; er2_set('er2_drivers',d); er2_loadAdmin(); }
+function er2_addPromo(){ let p=er2_get('er2_promos'); p.push(er2_promoCode.value); er2_set('er2_promos',p); er2_promoList.innerHTML=p.map(x=>`<div class='er2-card'>${x}</div>`).join(''); }
+function er2_sendNotif(){ alert('Na-send na ang Notification sa tanan'); }
+function er2_saveProfile(){ er2_set('er2_profile',{name:er2_profName.value,phone:er2_profPhone.value}); alert('Na-save ang Profile'); }
+
+// I-start ni pag load
+er2_getGPS(); er2_loadFav(); er2_loadAdmin();
+
+/* ===== Leaflet Real Map Integration ===== */
+let er2_map;
+let er2_userMarker;
+let er2_driverMarker;
+
+function er2_initMap() {
+  // 1. Buhat ug map kung wala pa
+  if(!er2_map){
+    er2_map = L.map('er2_mapBox').setView([14.5995, 120.9842], 13); // Default: Manila
+
+    // 2. Ibutang ang OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(er2_map);
+  }
+
+  // 3. Kuhaon ang current GPS sa user
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      
+      er2_map.setView([lat, lng], 15); // I-center sa user
+
+      // 4. Ibutang ug marker para sa user
+      if(er2_userMarker) er2_map.removeLayer(er2_userMarker);
+      er2_userMarker = L.marker([lat, lng]).addTo(er2_map)
+        .bindPopup("Imong Location").openPopup();
+      
+      // 5. Demo: Ibutang pud ug fake driver marker 500m away
+      const driverLat = lat + 0.0045;
+      const driverLng = lng + 0.0045;
+      if(er2_driverMarker) er2_map.removeLayer(er2_driverMarker);
+      er2_driverMarker = L.marker([driverLat, driverLng], {icon: L.icon({
+          iconUrl: 'https://cdn-icons-png.flaticon.com/512/744/744465.png', // motor icon
+          iconSize: [32, 32]
+        })}).addTo(er2_map).bindPopup("Driver Padulong");
+
+      // 6. I-update pud ang fare calculation base sa demo distance
+      er2_calcFare();
+
+    }, (err)=>{
+      alert("Dili ma-access ang GPS. I-on palihug.");
+      er2_map.setView([14.5995, 120.9842], 12);
+    });
+  }
+}
+
+// I-call ni kung abrihon ang Customer Map page
+const original_er2_show = er2_show;
+er2_show = function(id){
+  original_er2_show(id);
+  if(id === 'er2_custMap' || id === 'er2_driverCard'){
+    setTimeout(er2_initMap, 100); // gamay delay para ma-load ang div
+  }
+}
+
+// I-update ang er2_calcFare para mag-base sa tinuod nga distansya
+function er2_calcFare(){
+  if(!er2_userMarker || !er2_driverMarker) return;
+  
+  const userLatLng = er2_userMarker.getLatLng();
+  const driverLatLng = er2_driverMarker.getLatLng();
+  
+  // I-compute ang distansya gamit Leaflet
+  const distMeters = userLatLng.distanceTo(driverLatLng);
+  const distKm = (distMeters / 1000).toFixed(1);
+  const eta = Math.round(distKm * 3); // 3 min per km estimate
+
+  const f = er2_get('er2_fare',{base:50,perKm:15,perMin:2,min:60,book:10});
+  let fare = f.base + distKm*f.perKm + eta*f.perMin + f.book;
+  fare = Math.max(fare, f.min);
+
+  er2_dist.innerText = distKm;
+  er2_eta.innerText = eta;
+  er2_fare.innerText = Math.round(fare);
+}
+</script>
+</body>
+</html>
